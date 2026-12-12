@@ -32,7 +32,14 @@ function Gameboard() {
     function getValue(x, y) {
         return board[x][y].getValue();
     }
-    return {printBoard, toggleCell, getValue};
+    function resetBoard() {
+        for(let i = 0; i < rows; i++) {
+            for(let j = 0; j < columns; j++) {
+                board[i][j].assignValue(' ');
+            }
+        }
+    }
+    return {printBoard, toggleCell, getValue, resetBoard};
 }
 
 function GameController(playerOneName="Player One", playerTwoName = "Player Two") {
@@ -54,6 +61,12 @@ function GameController(playerOneName="Player One", playerTwoName = "Player Two"
     function getPlayer() {
         return currentPlayer.name;
     }
+    function getOtherPlayer() {
+        switchPlayer();
+        let otherName = currentPlayer.name;
+        switchPlayer();
+        return otherName;
+    }
     function playTurn(x, y) {
         if(board.toggleCell(x, y, currentPlayer.token)) {
             switchPlayer();
@@ -64,9 +77,58 @@ function GameController(playerOneName="Player One", playerTwoName = "Player Two"
         return board.getValue(x, y);
     }
     function getCondition() {
-        return true;
+        let ok = 0;
+
+        let draw = true;
+        for(let i = 0; i < 3; i++) {
+            for(let j = 0; j < 3; j++) {
+                if(board.getValue(i, j) === ' ') draw = false;
+            }
+        }
+        if(draw) return 2;
+
+        for(let i = 0; i < 3; i++) {
+            if(board.getValue(i, 0) !== ' ') {
+                let currentState = 1;
+                for(let j = 0; j < 3; j++) 
+                    if(board.getValue(i, 0) !== board.getValue(i, j)) currentState = 0;
+                ok |= currentState;
+            }
+        }
+        for(let j = 0; j < 3; j++) {
+            if(board.getValue(0, j) !== ' ') {
+                let currentState = 1;
+                for(let i = 0; i < 3; i++) 
+                    if(board.getValue(0, j) !== board.getValue(i, j)) currentState = 0;
+                ok |= currentState;
+            }
+        }
+
+        if(board.getValue(0, 0) !== ' ') {
+            let currentState = 1;
+            for(let i = 0; i < 3; i++) {
+                if(board.getValue(0, 0) !== board.getValue(i, i))
+                    currentState = 0;
+            }
+            ok |= currentState;
+        }
+
+        // Anti-diagonal
+        if(board.getValue(0, 2) !== ' ') {
+            let currentState = true;
+            for(let i = 0; i < 3; i++) {
+                if(board.getValue(0, 2) !== board.getValue(i, 2-i))
+                    currentState = false;
+            }
+            ok |= currentState;
+        }
+        return ok
     }
-    return {playTurn, getValue, getPlayer, getCondition};
+    function resetBoard() {
+        board.resetBoard();
+        currentPlayer = players[0];
+    }
+    return {playTurn, getValue, getPlayer, getCondition, resetBoard, getOtherPlayer};
 }
 
 function screenController() {
@@ -75,7 +137,9 @@ function screenController() {
         const finished = game.getCondition();
 
         const header = document.querySelector('h1');
-        header.innerText = `This is ${game.getPlayer()}'s turn`
+        if(finished == 2) header.innerHTML = "This is a draw"
+        else if(finished == 1) header.innerText = `${game.getOtherPlayer()} win!`
+        else header.innerText = `This is ${game.getPlayer()}'s turn`
 
         const board = document.getElementById('board');
         board.innerHTML = "";
@@ -85,7 +149,12 @@ function screenController() {
                 cell.className = 'cell';
                 cell.textContent = game.getValue(i, j);
                 cell.addEventListener('click', () => {
-                    game.playTurn(i, j);
+                    if(finished) {
+                        game.resetBoard();
+                    }
+                    else {
+                        game.playTurn(i, j);
+                    }
                     updateBoard();
                 });
                 cell.style.color = game.getValue(i, j) == 'X' ? "red" : "green";
